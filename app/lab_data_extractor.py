@@ -80,7 +80,8 @@ class LabDataExtractor:
             text_content = ""
             for page_num in range(len(pdf_reader.pages)):
                 page = pdf_reader.pages[page_num]
-                text_content += page.extract_text() + "\n"
+                page_text = page.extract_text() or ""  # Handle None returns
+                text_content += page_text + "\n"
             
             return text_content
             

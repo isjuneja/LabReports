@@ -8,11 +8,13 @@ import io
 
 from app.lab_data_extractor import LabDataExtractor
 from app.config import Config
+from app.session_storage import ServerSideSessionStorage
 
 main = Blueprint('main', __name__)
 
-# Initialize the lab data extractor
+# Initialize the lab data extractor and session storage
 lab_extractor = None
+session_storage = None
 
 
 def get_lab_extractor():
@@ -21,6 +23,14 @@ def get_lab_extractor():
     if lab_extractor is None:
         lab_extractor = LabDataExtractor()
     return lab_extractor
+
+
+def get_session_storage():
+    """Get or create session storage instance"""
+    global session_storage
+    if session_storage is None:
+        session_storage = ServerSideSessionStorage()
+    return session_storage
 
 
 def allowed_file(filename):
@@ -87,9 +97,20 @@ def upload_file():
             'confidence_threshold': confidence_threshold
         }
         
-        # Store results in session
-        session['analysis_results'] = results
-        session['original_filename'] = file.filename
+        # Store results in secure server-side session
+        storage = get_session_storage()
+        session_data = {
+            'analysis_results': results,
+            'original_filename': file.filename
+        }
+        
+        # Create or update session
+        current_session_id = session.get('lab_session_id')
+        if current_session_id and storage.get_session_data(current_session_id):
+            storage.update_session_data(current_session_id, session_data)
+        else:
+            session_id = storage.create_session(session_data)
+            session['lab_session_id'] = session_id
         
         flash('Analysis completed successfully!', 'success')
         return redirect(url_for('main.results'))
@@ -102,9 +123,21 @@ def upload_file():
 @main.route('/results')
 def results():
     """Display analysis results"""
-    # Get results from session
-    results = session.get('analysis_results')
-    original_filename = session.get('original_filename', 'unknown')
+    # Get results from secure server-side session
+    session_id = session.get('lab_session_id')
+    storage = get_session_storage()
+    
+    if not session_id:
+        flash('No analysis results found. Please upload a file first.', 'warning')
+        return redirect(url_for('main.index'))
+    
+    session_data = storage.get_session_data(session_id)
+    if not session_data:
+        flash('Session expired. Please upload a file again.', 'warning')
+        return redirect(url_for('main.index'))
+    
+    results = session_data.get('analysis_results')
+    original_filename = session_data.get('original_filename', 'unknown')
     
     if not results:
         flash('No analysis results found. Please upload a file first.', 'warning')
@@ -139,12 +172,21 @@ def results():
 @main.route('/download/json')
 def download_json():
     """Download analysis results as JSON"""
-    results = session.get('analysis_results')
-    original_filename = session.get('original_filename', 'analysis')
+    # Get results from secure server-side session
+    session_id = session.get('lab_session_id')
+    storage = get_session_storage()
     
-    if not results:
+    if not session_id:
         flash('No analysis results to download', 'error')
         return redirect(url_for('main.index'))
+    
+    session_data = storage.get_session_data(session_id)
+    if not session_data:
+        flash('Session expired', 'error')
+        return redirect(url_for('main.index'))
+    
+    results = session_data.get('analysis_results')
+    original_filename = session_data.get('original_filename', 'analysis')
     
     # Create JSON content
     json_content = json.dumps(results, indent=2, ensure_ascii=False)
@@ -169,12 +211,21 @@ def download_json():
 @main.route('/download/csv')
 def download_csv():
     """Download analysis results as CSV"""
-    results = session.get('analysis_results')
-    original_filename = session.get('original_filename', 'analysis')
+    # Get results from secure server-side session
+    session_id = session.get('lab_session_id')
+    storage = get_session_storage()
     
-    if not results:
+    if not session_id:
         flash('No analysis results to download', 'error')
         return redirect(url_for('main.index'))
+    
+    session_data = storage.get_session_data(session_id)
+    if not session_data:
+        flash('Session expired', 'error')
+        return redirect(url_for('main.index'))
+    
+    results = session_data.get('analysis_results')
+    original_filename = session_data.get('original_filename', 'analysis')
     
     # Get confidence threshold for filtering
     confidence_threshold = request.args.get('confidence', 0.7, type=float)
@@ -214,7 +265,18 @@ def download_csv():
 @main.route('/api/validate', methods=['POST'])
 def validate_results():
     """API endpoint to validate analysis results"""
-    results = session.get('analysis_results')
+    # Get results from secure server-side session
+    session_id = session.get('lab_session_id')
+    storage = get_session_storage()
+    
+    if not session_id:
+        return jsonify({'error': 'No session found'}), 400
+    
+    session_data = storage.get_session_data(session_id)
+    if not session_data:
+        return jsonify({'error': 'Session expired'}), 400
+    
+    results = session_data.get('analysis_results')
     
     if not results:
         return jsonify({'error': 'No analysis results found'}), 400
@@ -228,6 +290,12 @@ def validate_results():
 @main.route('/clear')
 def clear_session():
     """Clear session data and redirect to home"""
+    # Clear server-side session
+    session_id = session.get('lab_session_id')
+    if session_id:
+        storage = get_session_storage()
+        storage.delete_session(session_id)
+    
     session.clear()
     flash('Session cleared successfully', 'info')
     return redirect(url_for('main.index'))
