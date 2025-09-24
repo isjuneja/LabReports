@@ -17,10 +17,11 @@ Preferred communication style: Simple, everyday language.
 - **Client-side Validation**: File type and size validation before upload
 
 ### Backend Architecture
-- **Framework**: Flask with Blueprint-based route organization
+- **Framework**: Flask with Blueprint-based route organization and MVC architecture
 - **Application Factory Pattern**: Used for clean app initialization and configuration management
 - **Modular Design**: Separated concerns with dedicated modules for data extraction and AI analysis
-- **File Processing**: Handles both image files and PDF documents with different processing pipelines
+- **File Processing**: Handles both image files and PDF documents with robust error handling
+- **Security**: Server-side session storage for sensitive medical data with automatic cleanup
 
 ### Data Processing Pipeline
 - **Image Processing**: Direct analysis using Gemini AI for image-based lab reports
@@ -39,9 +40,10 @@ Preferred communication style: Simple, everyday language.
 - **File Validation**: Strict MIME type and extension validation for security
 
 ### Session Management
-- **Flask Sessions**: Used to store analysis results between requests
-- **Temporary Storage**: File uploads handled through temporary storage with cleanup
-- **Result Persistence**: Analysis results stored in session for result viewing and export
+- **Server-Side Storage**: Secure storage of sensitive medical data in temporary files
+- **Session IDs**: Only opaque session identifiers stored in client cookies
+- **Automatic Expiration**: Sessions expire after 24 hours with cleanup functionality
+- **Privacy Compliance**: No sensitive medical data stored in client-side cookies
 
 ## External Dependencies
 
