@@ -4,7 +4,7 @@ import logging
 from typing import Dict, Any, Optional
 import PyPDF2
 import io
-from gemini_analyzer import GeminiAnalyzer
+from .gemini_analyzer import GeminiAnalyzer
 
 
 class LabDataExtractor:
